@@ -10,7 +10,8 @@ Cliente REST web inspirado no **Insomnia clássico** (layout de 3 painéis, sem 
 - **Envio de requests REST** — proxy Fastify + undici; status, headers, tamanho e **timeline** (conexão / TTFB / download)
 - **Viewer de resposta** — JSON/HTML/XML com syntax highlight que **segue o tema**, preview de HTML em iframe, imagens inline, headers, cookies, timeline e histórico (últimas 20)
 - **Editor de request** — Body (CodeMirror: JSON, texto, form url-encoded), Auth (Bearer / Basic / API Key), Query params e Headers
-- **Environments** — variáveis `{{ var }}` com base + sub-environments; highlight de resolvido/não-resolvido no editor
+- **Environments & variáveis** — variáveis `{{ var }}` com base + sub-environments; **pills clicáveis** na URL (estilo Insomnia) que abrem um modal pra ver o valor resolvido, editar e trocar de environment; variável pode referenciar outra variável (resolução recursiva); compatível com nunjucks `{{ _.var }}` / `{{ _['var'] }}`
+- **Response tags (auto-request)** — encadeie requests: um campo pode referenciar o valor de outra resposta via JSONPath (ex.: `$.access_token`), com trigger `always` / `no-history` / `never` que reexecuta a request referenciada automaticamente
 - **Cookie jar** — cookies persistidos por workspace, reenviados automaticamente (domain/path/secure conforme RFC 6265), com gerenciador
 - **Temas** — 8 temas (Zinsono Dark/Light, Material, One Dark, Dracula, Solarized Dark/Light, High Contrast)
 - **Tamanho de fonte configurável** — zoom da interface + fonte de body/resposta, persistidos

@@ -1,5 +1,5 @@
 import { db, type Environment } from "@/db";
-import type { VarMap } from "./template";
+import { resolveMapValues, type VarMap } from "./template";
 
 const uid = () => crypto.randomUUID();
 
@@ -73,5 +73,6 @@ export function buildVarMap(
       if (v.enabled && v.name.trim()) map[v.name.trim()] = v.value;
     }
   }
-  return map;
+  // Resolve variável que referencia outra variável ({{ base }}/api)
+  return resolveMapValues(map);
 }

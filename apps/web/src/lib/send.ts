@@ -3,10 +3,11 @@ import { db, type RequestModel } from "@/db";
 import { useUiStore } from "./store";
 import { preparePayload, varMapFor } from "./prepare";
 import { cookieHeaderFor, storeCookies } from "./cookies";
+import { hasResponseTag, resolveTagsInRequest } from "./responseTag";
 
 const HISTORY_CAP = 20;
 
-export async function sendRequest(r: RequestModel) {
+export async function sendRequest(r: RequestModel, visited?: Set<string>) {
   const st = useUiStore.getState();
   if (st.sending[r.id]) return;
   if (!r.url.trim()) {
@@ -17,8 +18,19 @@ export async function sendRequest(r: RequestModel) {
   st.setSending(r.id, true);
   st.setSendError(r.id, null);
   try {
+    // Resolve response tags (auto-request encadeado) antes de tudo
+    let effective = r;
+    if (hasResponseTag(r)) {
+      const chain = visited ?? new Set<string>();
+      chain.add(r.id);
+      effective = await resolveTagsInRequest(r, {
+        send: (req) => sendRequest(req, chain),
+        visited: chain,
+      });
+    }
+
     const vars = await varMapFor(r);
-    const prepared = preparePayload(r, vars);
+    const prepared = preparePayload(effective, vars);
 
     // Injeta cookies do jar (se a request não define Cookie explícito)
     let reqUrl: URL | null = null;

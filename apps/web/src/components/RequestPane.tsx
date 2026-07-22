@@ -7,7 +7,12 @@ import { useUiStore } from "@/lib/store";
 import { createRequest, updateRequest } from "@/lib/actions";
 import { sendRequest } from "@/lib/send";
 import { useVarMap } from "@/lib/useVarMap";
+import { METHOD_ABBR } from "@/lib/methods";
+import type { ResponseTag } from "@/lib/template";
 import { AuthTab, BodyTab, KvTab } from "./RequestTabs";
+import { TemplateInput, type PillClick } from "./TemplateInput";
+import { VariableModal } from "./VariableModal";
+import { EditTagModal } from "./EditTagModal";
 
 type TabId = "Body" | "Auth" | "Query" | "Headers";
 
@@ -61,6 +66,42 @@ function RequestEditor({
   const [tab, setTab] = useState<TabId>("Body");
   const sending = useUiStore((s) => !!s.sending[request.id]);
 
+  const [varModal, setVarModal] = useState<string | null>(null);
+  const [tagModal, setTagModal] = useState<
+    { tag: ResponseTag | null; from: number; to: number } | null
+  >(null);
+
+  // nomes das requests p/ rotular pills de response tag
+  const reqNames = useLiveQuery(
+    async () => {
+      const all = await db.requests
+        .where("workspaceId")
+        .equals(request.workspaceId)
+        .toArray();
+      return Object.fromEntries(all.map((r) => [r.id, `${METHOD_ABBR[r.method]} ${r.name}`]));
+    },
+    [request.workspaceId],
+  ) ?? {};
+
+  const tagLabel = (tag: ResponseTag) => {
+    const name = reqNames[tag.requestId] ?? "resposta";
+    const jp = tag.jsonpath.replace(/^\$\.?/, "");
+    return jp ? `${name} · ${jp}` : name;
+  };
+
+  const setUrlValue = (v: string) => {
+    setUrl(v);
+    void updateRequest(request.id, { url: v });
+  };
+
+  const onPill = (p: PillClick) => {
+    if (p.kind === "response") {
+      setTagModal({ tag: p.tag ?? null, from: p.from, to: p.to });
+    } else if (p.name) {
+      setVarModal(p.name);
+    }
+  };
+
   const paramCount = request.params.filter((p) => p.enabled && p.name).length;
   const headerCount = request.headers.filter((h) => h.enabled && h.name).length;
   const bodyOn = request.body.type !== "none";
@@ -92,16 +133,24 @@ function RequestEditor({
             </option>
           ))}
         </select>
-        <input
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            void updateRequest(request.id, { url: e.target.value });
-          }}
-          placeholder="https://api.exemplo.com/v1/recurso"
-          spellCheck={false}
-          className="h-full flex-1 bg-transparent px-2 font-mono text-[12px] outline-none placeholder:text-muted"
-        />
+        <div className="flex h-full flex-1 items-center overflow-hidden">
+          <TemplateInput
+            value={url}
+            onChange={setUrlValue}
+            onSubmit={() => void sendRequest(request)}
+            vars={vars}
+            tagLabel={tagLabel}
+            onPill={onPill}
+            placeholder="https://api.exemplo.com/v1/recurso"
+          />
+        </div>
+        <button
+          onClick={() => setTagModal({ tag: null, from: url.length, to: url.length })}
+          title="Inserir tag de resposta (encadear requests)"
+          className="shrink-0 rounded px-1.5 py-1 font-mono text-[13px] text-muted hover:bg-surface-2 hover:text-fg"
+        >
+          {"{ }"}
+        </button>
         <button
           onClick={() => void sendRequest(request)}
           disabled={sending}
@@ -143,6 +192,25 @@ function RequestEditor({
           <KvTab request={request} field="headers" namePlaceholder="header" />
         )}
       </div>
+
+      <VariableModal
+        name={varModal}
+        workspaceId={request.workspaceId}
+        onClose={() => setVarModal(null)}
+      />
+      <EditTagModal
+        open={tagModal !== null}
+        workspaceId={request.workspaceId}
+        initial={tagModal?.tag ?? null}
+        excludeRequestId={request.id}
+        onClose={() => setTagModal(null)}
+        onDone={(encoded) => {
+          if (!tagModal) return;
+          const next =
+            url.slice(0, tagModal.from) + encoded + url.slice(tagModal.to);
+          setUrlValue(next);
+        }}
+      />
     </div>
   );
 }
