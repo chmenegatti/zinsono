@@ -201,7 +201,10 @@ export async function importInsomniaV5(root: Record<string, unknown>): Promise<s
   if (Array.isArray(collection)) walk(collection as V5Item[], null);
 
   // 2º passo: converte {% response %} do Insomnia e remapeia ids
+  // (nos campos das requests e nos valores das variáveis de environment)
   for (const r of requests) applyTags(r, idMap);
+  for (const env of environments)
+    for (const v of env.vars) v.value = convertResponseTags(v.value, idMap);
 
   await db.transaction("rw", db.environments, db.folders, db.requests, async () => {
     await db.environments.bulkAdd(environments);

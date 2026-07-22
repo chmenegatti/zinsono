@@ -151,6 +151,7 @@ function RequestEditor({
             vars={vars}
             tagLabel={tagLabel}
             onPill={pillHandler(url, setUrlValue)}
+            onInsertTag={(apply) => openTag(null, apply)}
             placeholder="https://api.exemplo.com/v1/recurso"
           />
         </div>

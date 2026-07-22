@@ -21,6 +21,33 @@ export async function varMapFor(r: RequestModel): Promise<VarMap> {
   return buildVarMap(envs, activeSubId);
 }
 
+/**
+ * Substitui `{{ var }}` em todos os campos, deixando response tags `{{ res| }}`
+ * intactas. Usado antes de resolver as tags — assim uma tag que veio do valor
+ * de uma variável de environment também é inlined e depois resolvida.
+ */
+export function applyVarsToRequest(r: RequestModel, vars: VarMap): RequestModel {
+  const S = (s: string) => resolveTemplate(s, vars);
+  const copy = structuredClone(r);
+  copy.url = S(r.url);
+  for (const h of copy.headers) {
+    h.name = S(h.name);
+    h.value = S(h.value);
+  }
+  for (const p of copy.params) {
+    p.name = S(p.name);
+    p.value = S(p.value);
+  }
+  copy.body.content = S(r.body.content);
+  for (const f of copy.body.formItems) f.value = S(f.value);
+  copy.auth.token = S(r.auth.token);
+  copy.auth.username = S(r.auth.username);
+  copy.auth.password = S(r.auth.password);
+  copy.auth.key = S(r.auth.key);
+  copy.auth.value = S(r.auth.value);
+  return copy;
+}
+
 function buildUrl(rawUrl: string, params: KeyValue[], vars: VarMap): string {
   let url = resolveTemplate(rawUrl.trim(), vars);
   if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url)) url = `http://${url}`;

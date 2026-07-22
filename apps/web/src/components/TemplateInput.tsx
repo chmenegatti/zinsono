@@ -224,6 +224,8 @@ interface Props {
   vars: VarMap;
   tagLabel: (tag: ResponseTag) => string;
   onPill: (p: PillClick) => void;
+  /** Insere uma response tag: recebe uma função que grava o encoded no range digitado. */
+  onInsertTag?: (apply: (encoded: string) => void) => void;
   compact?: boolean;
   placeholder?: string;
 }
@@ -235,6 +237,7 @@ export function TemplateInput({
   vars,
   tagLabel,
   onPill,
+  onInsertTag,
   compact = false,
   placeholder,
 }: Props) {
@@ -246,6 +249,8 @@ export function TemplateInput({
   onChangeRef.current = onChange;
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
+  const onInsertTagRef = useRef(onInsertTag);
+  onInsertTagRef.current = onInsertTag;
 
   useEffect(() => {
     if (!host.current) return;
@@ -255,7 +260,15 @@ export function TemplateInput({
         history(),
         singleLine,
         pillPlugin(() => hRef.current),
-        varAutocomplete(() => hRef.current.vars),
+        varAutocomplete(
+          () => hRef.current.vars,
+          onInsertTagRef.current
+            ? (v, from, to) =>
+                onInsertTagRef.current?.((encoded) =>
+                  v.dispatch({ changes: { from, to, insert: encoded } }),
+                )
+            : undefined,
+        ),
         makePillTheme(compact),
         keymap.of([
           // completion primeiro: Esc/setas tratam o popup quando aberto

@@ -82,6 +82,7 @@ export function KeyValueEditor({
                     template.openVar(p.name);
                   }
                 }}
+                onInsertTag={(apply) => template.openTag(null, apply)}
                 compact
                 placeholder={valuePlaceholder}
               />

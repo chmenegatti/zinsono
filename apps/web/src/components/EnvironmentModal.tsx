@@ -2,8 +2,18 @@ import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Environment } from "@/db";
 import { useUiStore } from "@/lib/store";
-import { createSubEnv, deleteEnv, ensureBaseEnv, updateEnv } from "@/lib/env";
+import {
+  buildVarMap,
+  createSubEnv,
+  deleteEnv,
+  ensureBaseEnv,
+  updateEnv,
+} from "@/lib/env";
+import { METHOD_ABBR } from "@/lib/methods";
+import type { ResponseTag } from "@/lib/template";
 import { KeyValueEditor } from "./KeyValueEditor";
+import { VariableModal } from "./VariableModal";
+import { EditTagModal } from "./EditTagModal";
 
 export function EnvironmentModal() {
   const open = useUiStore((s) => s.envModalOpen);
@@ -24,6 +34,48 @@ export function EnvironmentModal() {
 
   const [selId, setSelId] = useState<string | null>(null);
   const selected = envs.find((e) => e.id === selId) ?? base ?? null;
+
+  // Modais de variável / tag disparados pelas pills e autocomplete
+  const [varModal, setVarModal] = useState<string | null>(null);
+  const [tagModal, setTagModal] = useState<
+    { tag: ResponseTag | null; replace: (encoded: string) => void } | null
+  >(null);
+
+  const reqNames =
+    useLiveQuery(
+      async () => {
+        if (!workspaceId) return {};
+        const all = await db.requests
+          .where("workspaceId")
+          .equals(workspaceId)
+          .toArray();
+        return Object.fromEntries(
+          all.map((r) => [r.id, `${METHOD_ABBR[r.method]} ${r.name}`]),
+        );
+      },
+      [workspaceId],
+    ) ?? {};
+
+  const tagLabel = (tag: ResponseTag) => {
+    const name = reqNames[tag.requestId] ?? "resposta";
+    const jp = tag.jsonpath.replace(/^\$\.?/, "");
+    return jp ? `${name} · ${jp}` : name;
+  };
+
+  // Vars disponíveis pra autocomplete/pills dentro de um valor de environment:
+  // base + o environment selecionado.
+  const envVars = buildVarMap(
+    envs,
+    selected && !selected.isBase ? selected.id : null,
+  );
+
+  const templateCtx = {
+    vars: envVars,
+    tagLabel,
+    openVar: (name: string) => setVarModal(name),
+    openTag: (tag: ResponseTag | null, replace: (e: string) => void) =>
+      setTagModal({ tag, replace }),
+  };
 
   useEffect(() => {
     if (open && workspaceId) void ensureBaseEnv(workspaceId);
@@ -138,6 +190,7 @@ export function EnvironmentModal() {
                     items={selected.vars}
                     onChange={(vars) => void updateEnv(selected.id, { vars })}
                     namePlaceholder="variável"
+                    template={templateCtx}
                   />
                   <p className="px-3 py-2 text-[11px] text-muted">
                     Use no request como{" "}
@@ -156,6 +209,19 @@ export function EnvironmentModal() {
           </div>
         </div>
       </div>
+
+      <VariableModal
+        name={varModal}
+        workspaceId={workspaceId}
+        onClose={() => setVarModal(null)}
+      />
+      <EditTagModal
+        open={tagModal !== null}
+        workspaceId={workspaceId}
+        initial={tagModal?.tag ?? null}
+        onClose={() => setTagModal(null)}
+        onDone={(encoded) => tagModal?.replace(encoded)}
+      />
     </div>
   );
 }

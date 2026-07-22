@@ -1,7 +1,7 @@
 import type { ExecuteRequest, ExecuteResult } from "@zinsono/shared";
 import { db, type RequestModel } from "@/db";
 import { useUiStore } from "./store";
-import { preparePayload, varMapFor } from "./prepare";
+import { applyVarsToRequest, preparePayload, varMapFor } from "./prepare";
 import { cookieHeaderFor, storeCookies } from "./cookies";
 import { hasResponseTag, resolveTagsInRequest } from "./responseTag";
 
@@ -18,18 +18,20 @@ export async function sendRequest(r: RequestModel, visited?: Set<string>) {
   st.setSending(r.id, true);
   st.setSendError(r.id, null);
   try {
-    // Resolve response tags (auto-request encadeado) antes de tudo
-    let effective = r;
-    if (hasResponseTag(r)) {
+    const vars = await varMapFor(r);
+    // 1) resolve variáveis primeiro — assim response tags vindas do valor de
+    //    uma variável de environment ficam inlined nos campos.
+    let effective = applyVarsToRequest(r, vars);
+    // 2) resolve response tags (auto-request encadeado, com guarda de ciclo)
+    if (hasResponseTag(effective)) {
       const chain = visited ?? new Set<string>();
       chain.add(r.id);
-      effective = await resolveTagsInRequest(r, {
+      effective = await resolveTagsInRequest(effective, {
         send: (req) => sendRequest(req, chain),
         visited: chain,
       });
     }
 
-    const vars = await varMapFor(r);
     const prepared = preparePayload(effective, vars);
 
     // Injeta cookies do jar (se a request não define Cookie explícito)
