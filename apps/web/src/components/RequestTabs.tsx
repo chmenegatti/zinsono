@@ -10,6 +10,7 @@ import { updateRequest } from "@/lib/actions";
 import type { VarMap } from "@/lib/template";
 import { CodeEditor, type EditorLang } from "./CodeEditor";
 import { KeyValueEditor } from "./KeyValueEditor";
+import type { TemplateCtx } from "./TemplateInput";
 
 /* ---------- Body ---------- */
 
@@ -23,9 +24,11 @@ const BODY_TYPES: { value: BodyType; label: string }[] = [
 export function BodyTab({
   request,
   vars,
+  template,
 }: {
   request: RequestModel;
   vars: VarMap;
+  template?: TemplateCtx;
 }) {
   const body = request.body;
   const setBody = (patch: Partial<RequestBody>) =>
@@ -74,6 +77,7 @@ export function BodyTab({
               items={body.formItems}
               onChange={(formItems) => setBody({ formItems })}
               namePlaceholder="campo"
+              template={template}
             />
           </div>
         ) : (
@@ -209,10 +213,12 @@ export function KvTab({
   request,
   field,
   namePlaceholder,
+  template,
 }: {
   request: RequestModel;
   field: "params" | "headers";
   namePlaceholder: string;
+  template?: TemplateCtx;
 }) {
   const items = request[field];
   return (
@@ -223,6 +229,7 @@ export function KvTab({
           void updateRequest(request.id, { [field]: next })
         }
         namePlaceholder={namePlaceholder}
+        template={template}
       />
     </div>
   );

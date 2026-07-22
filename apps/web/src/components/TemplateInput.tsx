@@ -20,6 +20,14 @@ export interface PillClick {
   tag?: ResponseTag;
 }
 
+/** Contexto pra habilitar pills num campo (URL, header, param, form). */
+export interface TemplateCtx {
+  vars: VarMap;
+  tagLabel: (tag: ResponseTag) => string;
+  openVar: (name: string) => void;
+  openTag: (tag: ResponseTag | null, replace: (encoded: string) => void) => void;
+}
+
 interface Handlers {
   vars: VarMap;
   tagLabel: (tag: ResponseTag) => string;
@@ -83,20 +91,21 @@ class PillWidget extends WidgetType {
   }
 }
 
-const pillTheme = EditorView.theme({
-  "&": {
-    fontSize: "12px",
-    backgroundColor: "transparent",
-    color: "var(--fg)",
-  },
-  ".cm-content": {
-    fontFamily: "var(--font-mono)",
-    padding: "9px 8px",
-    caretColor: "var(--fg)",
-  },
-  ".cm-line": { padding: "0" },
-  "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { overflow: "hidden" },
+const makePillTheme = (compact: boolean) =>
+  EditorView.theme({
+    "&": {
+      fontSize: "12px",
+      backgroundColor: "transparent",
+      color: "var(--fg)",
+    },
+    ".cm-content": {
+      fontFamily: "var(--font-mono)",
+      padding: compact ? "5px 2px" : "9px 8px",
+      caretColor: "var(--fg)",
+    },
+    ".cm-line": { padding: "0" },
+    "&.cm-focused": { outline: "none" },
+    ".cm-scroller": { overflow: "hidden" },
   ".zin-pill": {
     display: "inline-block",
     padding: "0 5px",
@@ -183,6 +192,7 @@ interface Props {
   vars: VarMap;
   tagLabel: (tag: ResponseTag) => string;
   onPill: (p: PillClick) => void;
+  compact?: boolean;
   placeholder?: string;
 }
 
@@ -193,6 +203,7 @@ export function TemplateInput({
   vars,
   tagLabel,
   onPill,
+  compact = false,
   placeholder,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -212,7 +223,7 @@ export function TemplateInput({
         history(),
         singleLine,
         pillPlugin(() => hRef.current),
-        pillTheme,
+        makePillTheme(compact),
         keymap.of([
           {
             key: "Enter",
@@ -255,7 +266,7 @@ export function TemplateInput({
   return (
     <div
       ref={host}
-      className="h-full flex-1 overflow-hidden"
+      className="min-w-0 flex-1 overflow-hidden"
       data-placeholder={placeholder}
     />
   );

@@ -42,7 +42,61 @@ interface V5Item {
   body?: unknown;
   authentication?: unknown;
   children?: V5Item[];
-  meta?: { sortKey?: number };
+  meta?: { sortKey?: number; id?: string };
+}
+
+/**
+ * Converte a nunjucks response tag do Insomnia em nossa forma:
+ * {% response 'body','req_x','b64::<b64path>::46b','always',60 %}
+ *   → {{ res|<newId>|<b64path>|<trigger> }}
+ * Remapeia o id da request (req_x → novo uuid).
+ */
+function convertResponseTags(input: string, idMap: Map<string, string>): string {
+  return input.replace(/\{%\s*response\s+([^%]*?)%\}/g, (_whole, args: string) => {
+    const parts = args
+      .split(",")
+      .map((s) => s.trim().replace(/^['"]|['"]$/g, ""));
+    const reqId = parts[1] ?? "";
+    const filterArg = parts[2] ?? "";
+    let trigger = parts[3] ?? "no-history";
+    if (trigger === "when-expired") trigger = "no-history";
+    if (!["always", "no-history", "never"].includes(trigger))
+      trigger = "no-history";
+    // filtro: b64::<base64>::46b  ou JSONPath cru
+    let b64 = "";
+    const m = filterArg.match(/b64::(.*?)::/);
+    if (m) b64 = m[1];
+    else {
+      try {
+        b64 = btoa(filterArg || "$");
+      } catch {
+        b64 = btoa("$");
+      }
+    }
+    const newId = idMap.get(reqId) ?? reqId;
+    return `{{ res|${newId}|${b64}|${trigger} }}`;
+  });
+}
+
+function applyTags(r: RequestModel, idMap: Map<string, string>): RequestModel {
+  const C = (s: string) => convertResponseTags(s, idMap);
+  r.url = C(r.url);
+  for (const h of r.headers) {
+    h.name = C(h.name);
+    h.value = C(h.value);
+  }
+  for (const p of r.params) {
+    p.name = C(p.name);
+    p.value = C(p.value);
+  }
+  r.body.content = C(r.body.content);
+  for (const f of r.body.formItems) f.value = C(f.value);
+  r.auth.token = C(r.auth.token);
+  r.auth.username = C(r.auth.username);
+  r.auth.password = C(r.auth.password);
+  r.auth.key = C(r.auth.key);
+  r.auth.value = C(r.auth.value);
+  return r;
 }
 
 function dataToVars(data: unknown) {
@@ -94,6 +148,8 @@ export async function importInsomniaV5(root: Record<string, unknown>): Promise<s
   // ---- collection (pastas + requests, recursivo) ----
   const folders: Folder[] = [];
   const requests: RequestModel[] = [];
+  // meta.id (Insomnia) → novo uuid, p/ remapear response tags depois
+  const idMap = new Map<string, string>();
 
   const walk = (items: V5Item[], parentId: string | null) => {
     let sort = 1000;
@@ -117,9 +173,11 @@ export async function importInsomniaV5(root: Record<string, unknown>): Promise<s
           : "GET";
         const url = String(it.url ?? "");
         const now = Date.now();
+        const newId = uid();
+        if (it.meta?.id) idMap.set(it.meta.id, newId);
         requests.push(
           normalizeRequest({
-            id: uid(),
+            id: newId,
             workspaceId: newWsId,
             folderId: parentId,
             name: it.name || url || "Request",
@@ -141,6 +199,9 @@ export async function importInsomniaV5(root: Record<string, unknown>): Promise<s
 
   const collection = root.collection;
   if (Array.isArray(collection)) walk(collection as V5Item[], null);
+
+  // 2º passo: converte {% response %} do Insomnia e remapeia ids
+  for (const r of requests) applyTags(r, idMap);
 
   await db.transaction("rw", db.environments, db.folders, db.requests, async () => {
     await db.environments.bulkAdd(environments);

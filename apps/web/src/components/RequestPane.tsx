@@ -68,8 +68,12 @@ function RequestEditor({
 
   const [varModal, setVarModal] = useState<string | null>(null);
   const [tagModal, setTagModal] = useState<
-    { tag: ResponseTag | null; from: number; to: number } | null
+    { tag: ResponseTag | null; replace: (encoded: string) => void } | null
   >(null);
+
+  const openVar = (name: string) => setVarModal(name);
+  const openTag = (tag: ResponseTag | null, replace: (e: string) => void) =>
+    setTagModal({ tag, replace });
 
   // nomes das requests p/ rotular pills de response tag
   const reqNames = useLiveQuery(
@@ -94,13 +98,19 @@ function RequestEditor({
     void updateRequest(request.id, { url: v });
   };
 
-  const onPill = (p: PillClick) => {
-    if (p.kind === "response") {
-      setTagModal({ tag: p.tag ?? null, from: p.from, to: p.to });
-    } else if (p.name) {
-      setVarModal(p.name);
-    }
-  };
+  // onPill genérico: recebe o valor+setter do campo pra recortar o range
+  const pillHandler =
+    (value: string, setValue: (v: string) => void) => (p: PillClick) => {
+      if (p.kind === "response") {
+        openTag(p.tag ?? null, (enc) =>
+          setValue(value.slice(0, p.from) + enc + value.slice(p.to)),
+        );
+      } else if (p.name) {
+        openVar(p.name);
+      }
+    };
+
+  const templateCtx = { vars, tagLabel, openVar, openTag };
 
   const paramCount = request.params.filter((p) => p.enabled && p.name).length;
   const headerCount = request.headers.filter((h) => h.enabled && h.name).length;
@@ -140,12 +150,14 @@ function RequestEditor({
             onSubmit={() => void sendRequest(request)}
             vars={vars}
             tagLabel={tagLabel}
-            onPill={onPill}
+            onPill={pillHandler(url, setUrlValue)}
             placeholder="https://api.exemplo.com/v1/recurso"
           />
         </div>
         <button
-          onClick={() => setTagModal({ tag: null, from: url.length, to: url.length })}
+          onClick={() =>
+            openTag(null, (enc) => setUrlValue(url + enc))
+          }
           title="Inserir tag de resposta (encadear requests)"
           className="shrink-0 rounded px-1.5 py-1 font-mono text-[13px] text-muted hover:bg-surface-2 hover:text-fg"
         >
@@ -183,13 +195,25 @@ function RequestEditor({
       </div>
 
       <div className="min-h-0 flex-1">
-        {tab === "Body" && <BodyTab request={request} vars={vars} />}
+        {tab === "Body" && (
+          <BodyTab request={request} vars={vars} template={templateCtx} />
+        )}
         {tab === "Auth" && <AuthTab request={request} />}
         {tab === "Query" && (
-          <KvTab request={request} field="params" namePlaceholder="parâmetro" />
+          <KvTab
+            request={request}
+            field="params"
+            namePlaceholder="parâmetro"
+            template={templateCtx}
+          />
         )}
         {tab === "Headers" && (
-          <KvTab request={request} field="headers" namePlaceholder="header" />
+          <KvTab
+            request={request}
+            field="headers"
+            namePlaceholder="header"
+            template={templateCtx}
+          />
         )}
       </div>
 
@@ -204,12 +228,7 @@ function RequestEditor({
         initial={tagModal?.tag ?? null}
         excludeRequestId={request.id}
         onClose={() => setTagModal(null)}
-        onDone={(encoded) => {
-          if (!tagModal) return;
-          const next =
-            url.slice(0, tagModal.from) + encoded + url.slice(tagModal.to);
-          setUrlValue(next);
-        }}
+        onDone={(encoded) => tagModal?.replace(encoded)}
       />
     </div>
   );

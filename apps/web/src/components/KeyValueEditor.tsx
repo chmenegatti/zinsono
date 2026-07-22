@@ -1,4 +1,5 @@
 import type { KeyValue } from "@zinsono/shared";
+import { TemplateInput, type TemplateCtx } from "./TemplateInput";
 
 const uid = () => crypto.randomUUID();
 
@@ -7,6 +8,7 @@ interface Props {
   onChange: (items: KeyValue[]) => void;
   namePlaceholder?: string;
   valuePlaceholder?: string;
+  template?: TemplateCtx;
 }
 
 /** Editor de pares chave/valor com linha-fantasma que materializa ao digitar. */
@@ -15,6 +17,7 @@ export function KeyValueEditor({
   onChange,
   namePlaceholder = "nome",
   valuePlaceholder = "valor",
+  template,
 }: Props) {
   const rows = [
     ...items,
@@ -61,13 +64,36 @@ export function KeyValueEditor({
               spellCheck={false}
               className="w-1/3 min-w-0 bg-transparent py-1.5 font-mono text-[12px] outline-none placeholder:text-muted/60"
             />
-            <input
-              value={row.value}
-              onChange={(e) => patch(idx, { value: e.target.value })}
-              placeholder={valuePlaceholder}
-              spellCheck={false}
-              className="flex-1 bg-transparent py-1.5 font-mono text-[12px] outline-none placeholder:text-muted/60"
-            />
+            {template ? (
+              <TemplateInput
+                value={row.value}
+                onChange={(v) => patch(idx, { value: v })}
+                vars={template.vars}
+                tagLabel={template.tagLabel}
+                onPill={(p) => {
+                  const cur = row.value;
+                  if (p.kind === "response") {
+                    template.openTag(p.tag ?? null, (enc) =>
+                      patch(idx, {
+                        value: cur.slice(0, p.from) + enc + cur.slice(p.to),
+                      }),
+                    );
+                  } else if (p.name) {
+                    template.openVar(p.name);
+                  }
+                }}
+                compact
+                placeholder={valuePlaceholder}
+              />
+            ) : (
+              <input
+                value={row.value}
+                onChange={(e) => patch(idx, { value: e.target.value })}
+                placeholder={valuePlaceholder}
+                spellCheck={false}
+                className="flex-1 bg-transparent py-1.5 font-mono text-[12px] outline-none placeholder:text-muted/60"
+              />
+            )}
             <button
               onClick={() => remove(idx)}
               tabIndex={-1}
