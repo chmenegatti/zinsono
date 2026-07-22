@@ -14,7 +14,7 @@ Cliente REST web inspirado no **Insomnia clássico** (layout de 3 painéis, sem 
 - **Cookie jar** — cookies persistidos por workspace, reenviados automaticamente (domain/path/secure conforme RFC 6265), com gerenciador
 - **Temas** — 8 temas (Zinsono Dark/Light, Material, One Dark, Dracula, Solarized Dark/Light, High Contrast)
 - **Tamanho de fonte configurável** — zoom da interface + fonte de body/resposta, persistidos
-- **Import / Export** — formato Insomnia v4 (JSON) e importação de comandos cURL
+- **Import / Export** — importa Insomnia **v4 e v5** (JSON ou YAML), **HAR** (HTTP Archive) e comandos **cURL**; exporta em Insomnia v4 (JSON). Detecção automática de formato
 - **Gerar código** — cURL e `fetch` a partir da request (com templates resolvidos)
 - **Multi-seleção** — Ctrl/Shift+click para mover/excluir requests em massa
 - **Atalhos** — `Ctrl+Enter` enviar · `Ctrl+P` quick switcher · `Ctrl+E` environments · `Ctrl+Alt+N` nova request

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useUiStore } from "@/lib/store";
 import { createRequest } from "@/lib/actions";
 import { db } from "@/db";
-import { importInsomnia } from "@/lib/insomnia";
+import { importFile as importFromFile } from "@/lib/importFile";
 import { parseCurl } from "@/lib/curl";
 
 export function ImportModal({
@@ -30,12 +30,11 @@ export function ImportModal({
   const importFile = async (file: File) => {
     try {
       const text = await file.text();
-      const json = JSON.parse(text);
-      const wsId = await importInsomnia(json);
+      const { workspaceId: wsId, format } = await importFromFile(text, file.name);
       const ws = await db.workspaces.get(wsId);
       useUiStore.getState().setActiveWorkspace(wsId);
-      setMsg(`Importado como "${ws?.name}".`);
-      setTimeout(onClose, 800);
+      setMsg(`${format} importado como "${ws?.name}".`);
+      setTimeout(onClose, 900);
     } catch (e) {
       setMsg(`Falha: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -88,16 +87,19 @@ export function ImportModal({
           </button>
         </div>
 
-        {/* Insomnia JSON */}
+        {/* Arquivo: Insomnia v4/v5 (JSON/YAML) ou HAR */}
         <div>
-          <div className="mb-1 text-[12px] font-medium">Arquivo Insomnia v4 (JSON)</div>
+          <div className="mb-1 text-[12px] font-medium">
+            Arquivo — Insomnia v4/v5 (JSON/YAML) ou HAR
+          </div>
           <input
             ref={fileRef}
             type="file"
-            accept=".json,application/json"
+            accept=".json,.yaml,.yml,.har,application/json,application/yaml,text/yaml"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void importFile(f);
+              e.target.value = "";
             }}
             className="hidden"
           />
@@ -108,7 +110,7 @@ export function ImportModal({
             Escolher arquivo…
           </button>
           <span className="ml-2 text-[11px] text-muted">
-            Cria um novo workspace.
+            Detecta o formato e cria um novo workspace.
           </span>
         </div>
 

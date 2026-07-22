@@ -2,3 +2,8 @@ node_modules/
 dist/
 *.local
 .DS_Store
+
+# Exports de coleções (podem conter secrets) — não versionar
+Insomnia_*.yaml
+Insomnia_*.json
+*.har

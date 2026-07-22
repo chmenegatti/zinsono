@@ -131,7 +131,7 @@ export async function exportWorkspace(workspaceId: string) {
 
 /* ---------------- Import ---------------- */
 
-function insoToKv(arr: unknown): KeyValue[] {
+export function insoToKv(arr: unknown): KeyValue[] {
   if (!Array.isArray(arr)) return [];
   return arr.map((i: Record<string, unknown>) => ({
     id: uid(),
@@ -141,7 +141,7 @@ function insoToKv(arr: unknown): KeyValue[] {
   }));
 }
 
-function insoToAuth(a: unknown): RequestModel["auth"] {
+export function insoToAuth(a: unknown): RequestModel["auth"] {
   const base: RequestModel["auth"] = {
     type: "none",
     token: "",
@@ -173,7 +173,7 @@ function insoToAuth(a: unknown): RequestModel["auth"] {
   return base;
 }
 
-function insoToBody(b: unknown): RequestModel["body"] {
+export function insoToBody(b: unknown): RequestModel["body"] {
   const empty = { type: "none" as BodyType, content: "", formItems: [] };
   if (!b || typeof b !== "object") return empty;
   const o = b as Record<string, unknown>;
