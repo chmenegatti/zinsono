@@ -1,0 +1,19 @@
+services:
+  zinsono:
+    build: .
+    image: zinsono:latest
+    container_name: zinsono
+    restart: unless-stopped
+    ports:
+      - "3456:3456"
+    environment:
+      PORT: "3456"
+      HOST: "0.0.0.0"
+      NODE_ENV: production
+    networks:
+      - nemesis
+
+networks:
+  nemesis:
+    external: true
+    name: nemesis-starter_nemesis
