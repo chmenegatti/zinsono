@@ -10,7 +10,9 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { completionKeymap, acceptCompletion } from "@codemirror/autocomplete";
 import { findTokens, type ResponseTag, type VarMap } from "@/lib/template";
+import { varAutocomplete } from "@/lib/varComplete";
 
 export interface PillClick {
   from: number;
@@ -129,6 +131,36 @@ const makePillTheme = (compact: boolean) =>
     background: "color-mix(in srgb, var(--danger) 20%, transparent)",
     color: "var(--danger)",
   },
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    background: "var(--surface)",
+    border: "1px solid var(--border)",
+    borderRadius: "6px",
+    boxShadow: "0 8px 24px rgba(0,0,0,.35)",
+  },
+  ".cm-tooltip-autocomplete > ul": {
+    fontFamily: "var(--font-mono)",
+    maxHeight: "16em",
+  },
+  ".cm-tooltip-autocomplete > ul > li": {
+    padding: "2px 6px",
+    color: "var(--fg)",
+  },
+  ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+    background: "color-mix(in srgb, var(--accent) 30%, transparent)",
+    color: "var(--fg)",
+  },
+  ".cm-completionLabel": { color: "var(--accent)" },
+  ".cm-completionMatchedText": {
+    textDecoration: "none",
+    color: "var(--accent)",
+    fontWeight: "700",
+  },
+  ".cm-completionDetail": {
+    color: "var(--muted)",
+    fontStyle: "normal",
+    marginLeft: "1em",
+    float: "right",
+  },
 });
 
 function pillPlugin(getH: () => Handlers) {
@@ -223,11 +255,16 @@ export function TemplateInput({
         history(),
         singleLine,
         pillPlugin(() => hRef.current),
+        varAutocomplete(() => hRef.current.vars),
         makePillTheme(compact),
         keymap.of([
+          // completion primeiro: Esc/setas tratam o popup quando aberto
+          ...completionKeymap.filter((k) => k.key !== "Enter"),
           {
             key: "Enter",
-            run: () => {
+            run: (v) => {
+              // popup aberto: Enter aceita a sugestão; senão, envia
+              if (acceptCompletion(v)) return true;
               onSubmitRef.current?.();
               return true;
             },

@@ -18,9 +18,11 @@ import {
   HighlightStyle,
 } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
+import { completionKeymap } from "@codemirror/autocomplete";
 import { json } from "@codemirror/lang-json";
 import { html } from "@codemirror/lang-html";
 import { findTokens, type VarMap } from "@/lib/template";
+import { varAutocomplete } from "@/lib/varComplete";
 
 // Cores derivadas dos tokens do tema (CSS vars) — segue o tema ativo.
 const themedHighlight = HighlightStyle.define([
@@ -64,6 +66,30 @@ const baseTheme = EditorView.theme({
     color: "var(--danger)",
     textDecoration: "underline wavy",
     textDecorationThickness: "1px",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    background: "var(--surface)",
+    border: "1px solid var(--border)",
+    borderRadius: "6px",
+    boxShadow: "0 8px 24px rgba(0,0,0,.35)",
+  },
+  ".cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)" },
+  ".cm-tooltip-autocomplete > ul > li": { padding: "2px 6px", color: "var(--fg)" },
+  ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+    background: "color-mix(in srgb, var(--accent) 30%, transparent)",
+    color: "var(--fg)",
+  },
+  ".cm-completionLabel": { color: "var(--accent)" },
+  ".cm-completionMatchedText": {
+    textDecoration: "none",
+    color: "var(--accent)",
+    fontWeight: "700",
+  },
+  ".cm-completionDetail": {
+    color: "var(--muted)",
+    fontStyle: "normal",
+    marginLeft: "1em",
+    float: "right",
   },
 });
 
@@ -140,9 +166,10 @@ export function CodeEditor({
         bracketMatching(),
         highlightActiveLine(),
         syntaxHighlighting(themedHighlight, { fallback: true }),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap]),
         langComp.current.of(langExt(language)),
         templatePlugin(() => varsRef.current),
+        ...(readOnly ? [] : [varAutocomplete(() => varsRef.current)]),
         baseTheme,
         EditorView.lineWrapping,
         EditorState.readOnly.of(readOnly),
